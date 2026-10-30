@@ -130,16 +130,35 @@ function desenhar() {
 
   const msg = ev?.mensagem_projecao || '';
   const caixa = $('mensagem');
-  if (msg !== $('mensagem-texto').textContent) {
+  caixa.style.display = msg ? 'flex' : 'none';
+  document.body.classList.toggle('com-mensagem', !!msg);
+  if (msg !== mensagemAtual) {
+    mensagemAtual = msg;
     // restart the flashing for every new message
     caixa.classList.remove('piscar-msg');
     void caixa.offsetWidth;
     if (msg) caixa.classList.add('piscar-msg');
+    $('mensagem-texto').textContent = msg.split('\n').map(s => s.trim()).filter(Boolean).join(' · ');
+    ajustarLetreiro();
   }
-  caixa.style.display = msg ? 'flex' : 'none';
-  $('mensagem-texto').textContent = msg;
-  document.body.classList.toggle('com-mensagem', !!msg);
 }
+
+// One line; if it doesn't fit, it scrolls in a loop like a bus destination sign.
+const VELOCIDADE_LETREIRO = 4; // em per second
+let mensagemAtual = '';
+
+function ajustarLetreiro() {
+  const texto = $('mensagem-texto');
+  const faixa = $('mensagem-faixa');
+  const largura = texto.offsetWidth;
+  const rolar = largura > $('mensagem-caixa').clientWidth + 1;
+  const fonte = parseFloat(getComputedStyle(texto).fontSize);
+  faixa.classList.toggle('rolar', rolar);
+  faixa.style.animationDuration = rolar ? `${(largura + 3 * fonte) / (VELOCIDADE_LETREIRO * fonte)}s` : '';
+  $('mensagem-copia').textContent = rolar ? texto.textContent : '';
+}
+
+window.addEventListener('resize', ajustarLetreiro);
 
 window.projecao.onEstado((novo) => {
   estado = novo;
