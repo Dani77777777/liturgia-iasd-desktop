@@ -2,7 +2,8 @@ import { POLL_MS } from './config';
 import { atualizarUi, avisar, ctx, viva } from './contexto';
 import { gravar, ler } from './store';
 import { definirItemAtual, erroDeRede, supabase } from './supabase';
-import { ComandoCulto, DadosOffline, EstadoCulto, Evento, ItemEscala, Participante } from './tipos';
+import { estadoObs } from './obs';
+import { ComandoCulto, DadosOffline, EstadoCulto, Evento, ItemEscala, Participante, PessoaItem } from './tipos';
 
 /**
  * The service currently open in the panel and its schedule.
@@ -99,15 +100,19 @@ function participantesDoItem(item: ItemEscala, nomeMembro: (id?: number | null) 
 }
 
 function comPessoas(itens: ItemEscala[], nomeMembro: (id?: number | null) => string | undefined): ItemEscala[] {
-  return itens.map(item => ({
-    ...item,
-    pessoas: participantesDoItem(item, nomeMembro)
-      .map(p => {
-        const nome = p.funcao_id ? nomesPorFuncao[p.funcao_id] : (p.substituto_id ? p.substituto_nome : p.nome);
-        return nome ? (p.papel ? `${nome} (${p.papel})` : nome) : null;
-      })
-      .filter((n): n is string => !!n),
-  }));
+  return itens.map(item => {
+    const detalhe = participantesDoItem(item, nomeMembro)
+      .map(p => ({
+        nome: (p.funcao_id ? nomesPorFuncao[p.funcao_id] : (p.substituto_id ? p.substituto_nome : p.nome)) || '',
+        papel: p.papel || null,
+      }))
+      .filter((p): p is PessoaItem => !!p.nome);
+    return {
+      ...item,
+      pessoas: detalhe.map(p => (p.papel ? `${p.nome} (${p.papel})` : p.nome)),
+      pessoasDetalhe: detalhe,
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -125,6 +130,7 @@ export function estadoAtual(): EstadoCulto {
     pendentes: contarPendentes(),
     config: dados?.config ?? ler('offlineData')?.config ?? null,
     membros: dados?.membros ?? [],
+    obs: estadoObs(),
   };
 }
 

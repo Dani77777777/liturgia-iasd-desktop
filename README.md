@@ -16,6 +16,7 @@ Wrapper Electron para a aplicação de gestão de liturgia da IASD, permitindo u
 - **Modo offline completo**: Guarda só a igreja aberta por último; permite correr o culto (controlo + projeção local) sem internet e envia as alterações quando a ligação voltar.
 - **Definições** (Ficheiro › Definições…): pasta dos cultos, modelo do PowerPoint, ecrã de projeção e LouvorJA.
 - **Tocar no LouvorJA**: no controlo, quando o item no ar tem música, o botão ▶ abre-a no LouvorJA pela API HTTP (no LouvorJA: Menu do Programa › Transmitir › Conectar Servidor; funciona com a API v1 do LouvorJA 26.11 e com a v2). Procura pelo número e pelo título do hino; se houver várias versões, deixa escolher e lembra a escolha.
+- **Cartão de nome no OBS/Streamlabs**: no controlo, a secção "Cartão no OBS" mostra o nome de quem está a falar (lower third) na transmissão. Só aparece quando se carrega num nome (ou se escreve um à mão) e só desaparece com "Esconder", Esc ou o temporizador opcional; mudar de item na liturgia não mexe no cartão. Usa as cores da projeção da igreja. Ver [Cartão de nome no OBS](#-cartão-de-nome-no-obs--streamlabs).
 - **Bandeja do sistema e registos**: ícone junto ao relógio e registos em `%APPDATA%\<app>\logs` (Ajuda › Abrir pasta de registos).
 
 ## 🗂️ Estrutura do código (`src/`)
@@ -28,8 +29,22 @@ Wrapper Electron para a aplicação de gestão de liturgia da IASD, permitindo u
 | `offline-sync.ts` | Cópia offline da igreja escolhida |
 | `powerpoint.ts` | Pasta do dia e ficheiro `.pptx` |
 | `louvorja.ts` | Procurar e abrir/fechar músicas no LouvorJA (API v2) |
+| `obs.ts` | Servidor HTTP local do cartão de nome para o OBS/Streamlabs (`/overlay`, `/eventos`, `/estado`) |
 | `updater.ts` / `menu.ts` / `logger.ts` / `store.ts` | Atualizações, menu + bandeja, registos, persistência |
 | `offline/` | Página offline (`index.html`) e projeção offline (`present.html`) |
+
+## 🎥 Cartão de nome no OBS / Streamlabs
+
+A app serve uma página transparente em `http://127.0.0.1:7171/overlay` (porta em Ficheiro › Definições… › OBS / Streamlabs).
+
+- **OBS Studio:** Fontes › **+** › **Navegador** › URL `http://127.0.0.1:7171/overlay`, largura 1920, altura 1080.
+- **Streamlabs Desktop:** **+ Fonte** › **Browser Source** › o mesmo URL, 1920×1080.
+- Ponha a fonte **no topo da cena**, para ficar por cima da câmara.
+- Os botões das pessoas põem no cartão só o primeiro e o último nome ("Daniel Oliveira Pereira" → "Daniel Pereira"; "João dos Santos", "Maria Sousa e Silva", "João Silva Filho" e títulos como "Pr." ficam corretos). Para o nome todo: Definições › OBS / Streamlabs › "Mostrar o nome completo". O nome escrito à mão vai sempre tal como está.
+- Opcional no URL: `?pos=esquerda|centro|direita` e `?escala=1.0` (ex.: `/overlay?pos=direita&escala=0.8`).
+- OBS noutro computador: ative "Permitir outros computadores na rede" nas Definições e use o URL com o IP que aparece lá (o Windows pode pedir para autorizar a app na firewall).
+
+O servidor só lê: nenhum endereço HTTP mostra ou esconde o cartão, isso faz-se só no controlo. Se a app fechar, o cartão desaparece da transmissão ao fim de 5 s. `/estado` devolve o estado atual em JSON (útil para depurar).
 
 ## 🛠️ Instalação e Desenvolvimento
 

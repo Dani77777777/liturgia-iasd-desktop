@@ -42,6 +42,48 @@ async function carregar() {
   $('versao').textContent = `Versão ${d.versao}`;
   $('lja-endereco').value = d.louvorjaEndereco;
   $('lja-token').value = d.louvorjaToken;
+  mostrarObs(d.obs);
+}
+
+// OBS / Streamlabs name card
+function linhaUrl(url) {
+  const linha = document.createElement('div');
+  linha.className = 'linha';
+  const campo = document.createElement('input');
+  campo.type = 'text';
+  campo.readOnly = true;
+  campo.value = url;
+  const b = document.createElement('button');
+  b.textContent = 'Copiar';
+  b.onclick = async () => {
+    await api.copiar(url);
+    b.textContent = 'Copiado ✓';
+    setTimeout(() => { b.textContent = 'Copiar'; }, 1500);
+  };
+  linha.append(campo, b);
+  return linha;
+}
+
+function mostrarObs(o) {
+  $('obs-ativo').checked = o.ativo;
+  $('obs-porta').value = o.porta;
+  $('obs-rede').checked = o.rede;
+  $('obs-nome-completo').checked = o.nomeCompleto;
+  $('obs-urls').replaceChildren(...[o.url, ...o.urlsRede].map(linhaUrl));
+  const r = $('obs-resultado');
+  if (!o.ativo) {
+    r.className = 'detetado falta';
+    r.textContent = 'Desligado.';
+  } else if (o.erro) {
+    r.className = 'detetado falta';
+    r.textContent = `⚠ ${o.erro}`;
+  } else if (o.aFuncionar) {
+    r.className = 'detetado';
+    r.textContent = o.rede ? '✓ A funcionar, aberto aos outros computadores da rede.' : '✓ A funcionar (só neste computador).';
+  } else {
+    r.className = 'detetado falta';
+    r.textContent = 'A arrancar…';
+  }
 }
 
 $('escolher-pasta').onclick = async () => {
@@ -67,6 +109,19 @@ $('lja-testar').onclick = async () => {
   const t = await api.testarLouvorJA();
   r.className = t.ok ? 'detetado' : 'detetado falta';
   r.textContent = (t.ok ? '✓ ' : '⚠ ') + t.mensagem;
+};
+$('obs-ativo').onchange = (e) => guardar({ obsAtivo: e.target.checked });
+$('obs-rede').onchange = (e) => guardar({ obsRede: e.target.checked });
+$('obs-nome-completo').onchange = (e) => guardar({ obsNomeCompleto: e.target.checked });
+$('obs-porta').onchange = (e) => {
+  const p = Number(e.target.value);
+  if (!Number.isInteger(p) || p < 1024 || p > 65535) {
+    const r = $('obs-resultado');
+    r.className = 'detetado falta';
+    r.textContent = '⚠ A porta tem de ser um número entre 1024 e 65535.';
+    return;
+  }
+  guardar({ obsPorta: p });
 };
 $('sincronizar').onclick = async () => {
   $('sincronizar').disabled = true;

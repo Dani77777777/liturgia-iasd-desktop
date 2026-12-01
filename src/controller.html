@@ -86,8 +86,11 @@
       padding: 12px;
       gap: 12px;
       -webkit-app-region: no-drag;
-      overflow: hidden;
+      overflow-x: hidden;
+      overflow-y: auto; /* only scrolls when the window is too short */
     }
+    .content::-webkit-scrollbar { width: 6px; }
+    .content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 
     /* On Air / Current Item */
     .on-air-section {
@@ -99,7 +102,7 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
-      min-height: 0;
+      min-height: 110px;
     }
 
     .on-air-badge {
@@ -375,6 +378,42 @@
     .lja-lista button:hover { background: var(--surface2); }
     .lja-lista small { display: block; color: var(--muted); font-size: 10px; }
 
+    /* Name card on OBS / Streamlabs */
+    .obs {
+      flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; -webkit-app-region: no-drag;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+    }
+    .obs .hidden { display: none; }
+    .obs-topo { display: flex; align-items: center; gap: 6px; }
+    .obs-topo .next-label { flex: 1; }
+    .obs-esconder {
+      border: none; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+      background: var(--surface2); color: var(--muted);
+    }
+    .obs-esconder.no-ar { background: var(--red); color: #fff; }
+    .obs-esconder.no-ar:hover { background: #dc2626; }
+    .obs-estado { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .obs-estado.no-ar { color: var(--red); font-weight: 700; }
+    .obs-estado.erro { color: var(--orange); white-space: normal; line-height: 1.35; }
+    .obs-pessoas { display: flex; flex-wrap: wrap; gap: 4px; max-height: 64px; overflow-y: auto; }
+    .obs-pessoas button {
+      background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+      padding: 4px 8px; font-size: 12px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .obs-pessoas button:hover { background: var(--border); }
+    .obs-pessoas button.no-ar { border-color: var(--red); color: #fff; background: rgba(239, 68, 68, 0.25); }
+    .obs-manual { display: flex; flex-direction: column; gap: 4px; }
+    .obs-manual input, .obs-rodape select {
+      width: 100%; background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 7px; font-size: 12px; outline: none;
+    }
+    .obs-manual button { padding: 6px 8px; font-size: 12px; }
+    .obs-rodape { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--muted); }
+    .obs-rodape a { color: var(--blue); cursor: pointer; white-space: nowrap; }
+    .obs-rodape label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .obs-rodape select { width: auto; padding: 2px 4px; font-size: 11px; }
+    .obs button:disabled { opacity: 0.4; cursor: not-allowed; }
+
     /* Message to the platform */
     .msg { flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; -webkit-app-region: no-drag; }
     .msg select, .msg input {
@@ -426,6 +465,32 @@
           <span class="timing-end-val" id="timing-end-val">—</span>
         </div>
         <div class="timing-countdown" id="timing-countdown">--:--</div>
+      </div>
+    </div>
+
+    <!-- Name card on OBS / Streamlabs: only shown when a button here is pressed -->
+    <div class="obs" id="obs">
+      <div class="obs-topo">
+        <span class="next-label">CARTÃO NO OBS</span>
+        <button id="obs-esconder" class="obs-esconder" title="Esconder o cartão (Esc)">Esconder</button>
+      </div>
+      <div class="obs-estado" id="obs-estado">Nada no ar</div>
+      <div class="obs-pessoas hidden" id="obs-pessoas"></div>
+      <div class="obs-manual hidden" id="obs-manual">
+        <input id="obs-nome" maxlength="80" placeholder="Nome">
+        <input id="obs-sub" maxlength="80" placeholder="Subtítulo (opcional)">
+        <button id="obs-mostrar" class="btn btn-next">Mostrar</button>
+      </div>
+      <div class="obs-rodape" id="obs-rodape">
+        <a id="obs-escrever">✎ Escrever nome</a>
+        <label>Esconder após
+          <select id="obs-auto">
+            <option value="0">Nunca</option>
+            <option value="8">8 s</option>
+            <option value="15">15 s</option>
+            <option value="30">30 s</option>
+          </select>
+        </label>
       </div>
     </div>
 
@@ -795,11 +860,128 @@
       ljaEstado(r.estado === 'erro' ? r.mensagem : 'Música fechada no LouvorJA', r.estado === 'erro' ? 'erro' : '');
     });
 
+    // Name card on OBS / Streamlabs — never follows the liturgy by itself:
+    // it only shows/hides when a button here is pressed (or the timer runs out).
+    const elObsEstado = document.getElementById('obs-estado');
+    const elObsPessoas = document.getElementById('obs-pessoas');
+    const elObsManual = document.getElementById('obs-manual');
+    const elObsNome = document.getElementById('obs-nome');
+    const elObsSub = document.getElementById('obs-sub');
+    const elObsAuto = document.getElementById('obs-auto');
+    const btnObsEsconder = document.getElementById('obs-esconder');
+    const btnObsMostrar = document.getElementById('obs-mostrar');
+    let obsChave = null; // item + people the buttons were built for
+    let obs = { visivel: false, nome: '', subtitulo: '', ativo: false };
+
+    // Short name for the card: first + last name ("Daniel Oliveira Pereira" → "Daniel Pereira").
+    // Particles stay with the last surname ("João dos Santos"), "e" keeps both surnames
+    // ("Maria Sousa e Silva"), "Filho/Neto/Júnior" keep the surname before them, and
+    // titles at the start stay ("Pr. João Silva").
+    const PARTICULAS = ['da', 'das', 'de', 'do', 'dos', "d'"];
+    const SUFIXOS = ['filho', 'filha', 'neto', 'neta', 'júnior', 'junior', 'jr', 'jr.', 'sobrinho', 'sobrinha'];
+    const TITULOS = ['pastor', 'pastora', 'ancião', 'anciã', 'irmão', 'irmã', 'diácono', 'diaconisa'];
+    const ehTitulo = (p) => p.endsWith('.') || TITULOS.includes(p.toLowerCase());
+
+    function nomeCurto(nome) {
+      const p = nome.trim().split(/\s+/);
+      const titulos = [];
+      while (p.length > 1 && ehTitulo(p[0])) titulos.push(p.shift());
+      if (p.length > 2) {
+        let i = p.length - 1;
+        if (SUFIXOS.includes(p[i].toLowerCase())) i--;
+        while (i > 1) {
+          const antes = p[i - 1].toLowerCase();
+          if (antes === 'e' && i > 2) i -= 2;
+          else if (PARTICULAS.includes(antes)) i--;
+          else break;
+        }
+        p.splice(1, i - 1);
+      }
+      return [...titulos, ...p].join(' ');
+    }
+
+    function renderObs(state) {
+      obs = state.obs || obs;
+      const item = (state.escala || []).find(i => i.status === 'atual');
+      const pessoas = item ? (item.pessoasDetalhe || []) : [];
+
+      // Rebuild the buttons only when the people change (the state arrives every 2 s)
+      const chave = item ? `${item.id}|${item.titulo}|${obs.nomeCompleto}|${JSON.stringify(pessoas)}` : null;
+      if (chave !== obsChave) {
+        obsChave = chave;
+        elObsPessoas.innerHTML = '';
+        for (const p of pessoas) {
+          const b = document.createElement('button');
+          // The button keeps the full name; the card gets the short one (unless set otherwise)
+          const nome = obs.nomeCompleto ? p.nome : nomeCurto(p.nome);
+          const subtitulo = p.papel || item.titulo;
+          b.textContent = p.nome;
+          b.title = `No cartão: ${nome} — ${subtitulo}`;
+          b.dataset.nome = nome;
+          b.dataset.sub = subtitulo;
+          b.addEventListener('click', () => window.controllerAPI.obsMostrar(nome, subtitulo));
+          elObsPessoas.appendChild(b);
+        }
+        elObsPessoas.classList.toggle('hidden', pessoas.length === 0);
+      }
+
+      for (const b of elObsPessoas.children) {
+        b.classList.toggle('no-ar', obs.visivel && b.dataset.nome === obs.nome && b.dataset.sub === obs.subtitulo);
+        b.disabled = !obs.ativo;
+      }
+      btnObsMostrar.disabled = !obs.ativo;
+
+      elObsEstado.title = '';
+      if (obs.erro) {
+        elObsEstado.className = 'obs-estado erro';
+        elObsEstado.textContent = `⚠ ${obs.erro}`;
+      } else if (!obs.ativo) {
+        elObsEstado.className = 'obs-estado';
+        elObsEstado.textContent = 'Desligado (Ficheiro › Definições…)';
+      } else if (obs.visivel) {
+        elObsEstado.className = 'obs-estado no-ar';
+        elObsEstado.textContent = `● No ar no OBS: ${obs.nome}`;
+        elObsEstado.title = obs.subtitulo ? `${obs.nome} — ${obs.subtitulo}` : obs.nome;
+      } else {
+        elObsEstado.className = 'obs-estado';
+        elObsEstado.textContent = 'Nada no ar';
+      }
+      btnObsEsconder.classList.toggle('no-ar', !!obs.visivel);
+      if (document.activeElement !== elObsAuto) elObsAuto.value = String(obs.autoEsconder || 0);
+    }
+
+    function obsMostrarManual() {
+      const nome = elObsNome.value.trim();
+      if (!nome) return elObsNome.focus();
+      window.controllerAPI.obsMostrar(nome, elObsSub.value.trim());
+    }
+
+    document.getElementById('obs-escrever').addEventListener('click', () => {
+      const abrir = elObsManual.classList.contains('hidden');
+      elObsManual.classList.toggle('hidden', !abrir);
+      if (abrir) elObsNome.focus();
+    });
+    btnObsMostrar.addEventListener('click', obsMostrarManual);
+    for (const campo of [elObsNome, elObsSub]) {
+      campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') obsMostrarManual(); });
+    }
+    btnObsEsconder.addEventListener('click', () => window.controllerAPI.obsEsconder());
+    elObsAuto.addEventListener('change', () => window.controllerAPI.obsAutoEsconder(Number(elObsAuto.value)));
+
+    // Esc hides the card — unless typing in a field (Esc there closes the field's own things)
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      window.controllerAPI.obsEsconder();
+    });
+
     // Listen for state updates from main process
     window.controllerAPI.onStateUpdate((state) => {
       renderState(state);
       renderMensagem(state);
       renderLouvorJA(state);
+      renderObs(state);
     });
 
     // Request initial state on load

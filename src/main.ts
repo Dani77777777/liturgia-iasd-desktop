@@ -1,12 +1,13 @@
-import { app, BrowserWindow, dialog, ipcMain, screen, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, IpcMainEvent, screen, shell } from 'electron';
 import { spawn } from 'child_process';
 import * as path from 'path';
-import { atualizarUi, ctx } from './contexto';
+import { atualizarUi, ctx, viva } from './contexto';
 import { carregarEventoOffline, contarPendentes, dadosOffline, definirEvento, difundir, enviarMensagem, estadoAtual, executarComando } from './estado-culto';
 import { abrirProjecaoDoCulto, aoRemoverEcra, criarJanelaPrincipal, voltarParaOnline } from './janelas';
 import { iniciarLogger, pastaLogs } from './logger';
 import { pararLouvorJA, testarLouvorJA, tocarNoLouvorJA } from './louvorja';
 import { iniciarMenuETray } from './menu';
+import { aoMudarObs, aplicarDefinicoesObs, AUTO_ESCONDER_OPCOES, definirAutoEsconder, esconderCartao, infoObs, iniciarObs, mostrarCartao, pararObs, portaValida } from './obs';
 import { agendarSincronizacaoSilenciosa, aoMudarIgreja, sincronizar } from './offline-sync';
 import { localizarPastas } from './powerpoint';
 import { gravar, iniciarStore, ler } from './store';
@@ -53,6 +54,15 @@ function comandoValido(c: unknown): c is ComandoCulto {
   return typeof c === 'object' && c !== null && Number.isInteger((c as { ir?: unknown }).ir);
 }
 
+/** Name card text: one line, trimmed, at most 80 characters. */
+function textoCartao(v: unknown): string {
+  if (typeof v !== 'string') return '';
+  return v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).trim();
+}
+
+/** The OBS card is only driven from the controller window. */
+const doControlo = (e: IpcMainEvent) => viva(ctx.controllerWindow) && e.sender === ctx.controllerWindow.webContents;
+
 function registarIpc() {
   // Main window (web panel + offline page)
   ipcMain.handle('get-offline-data', () => dadosOffline());
@@ -85,6 +95,18 @@ function registarIpc() {
   });
   ipcMain.handle('louvorja:parar', () => pararLouvorJA());
 
+  // OBS name card (controller only)
+  ipcMain.on('obs:mostrar', (e, d: unknown) => {
+    if (!doControlo(e) || typeof d !== 'object' || !d) return;
+    const { nome, subtitulo } = d as { nome?: unknown; subtitulo?: unknown };
+    const n = textoCartao(nome);
+    if (n) mostrarCartao(n, textoCartao(subtitulo));
+  });
+  ipcMain.on('obs:esconder', (e) => { if (doControlo(e)) esconderCartao(); });
+  ipcMain.on('obs:auto-esconder', (e, s: unknown) => {
+    if (doControlo(e) && AUTO_ESCONDER_OPCOES.includes(s as number)) definirAutoEsconder(s as number);
+  });
+
   // Settings window
   ipcMain.handle('definicoes:obter', () => {
     const principal = screen.getPrimaryDisplay().id;
@@ -104,16 +126,31 @@ function registarIpc() {
       versao: app.getVersion(),
       louvorjaEndereco: ler('louvorjaEndereco') ?? '',
       louvorjaToken: ler('louvorjaToken') ?? '',
+      obs: infoObs(),
     };
   });
-  ipcMain.handle('definicoes:guardar', (_e, d: { pastaCultos?: string; ficheiroModelo?: string; projectionDisplayId?: number | null; louvorjaEndereco?: string; louvorjaToken?: string }) => {
+  ipcMain.handle('definicoes:guardar', async (_e, d: {
+    pastaCultos?: string; ficheiroModelo?: string; projectionDisplayId?: number | null; louvorjaEndereco?: string; louvorjaToken?: string;
+    obsAtivo?: unknown; obsPorta?: unknown; obsRede?: unknown; obsNomeCompleto?: unknown;
+  }) => {
     if ('pastaCultos' in d) gravar('pastaCultos', d.pastaCultos);
     if ('ficheiroModelo' in d) gravar('ficheiroModelo', d.ficheiroModelo);
     if ('projectionDisplayId' in d) gravar('projectionDisplayId', d.projectionDisplayId ?? undefined);
     if ('louvorjaEndereco' in d) gravar('louvorjaEndereco', String(d.louvorjaEndereco ?? '').trim());
     if ('louvorjaToken' in d) gravar('louvorjaToken', String(d.louvorjaToken ?? '').trim());
+    if (typeof d.obsAtivo === 'boolean') gravar('obsAtivo', d.obsAtivo);
+    if (typeof d.obsRede === 'boolean') gravar('obsRede', d.obsRede);
+    if (portaValida(d.obsPorta)) gravar('obsPorta', d.obsPorta);
+    if (typeof d.obsNomeCompleto === 'boolean') {
+      gravar('obsNomeCompleto', d.obsNomeCompleto);
+      difundir(); // the controller rebuilds the person buttons
+    }
+    if ('obsAtivo' in d || 'obsRede' in d || 'obsPorta' in d) await aplicarDefinicoesObs();
     atualizarUi();
     return true;
+  });
+  ipcMain.handle('definicoes:copiar', (_e, texto: unknown) => {
+    if (typeof texto === 'string') clipboard.writeText(texto.slice(0, 500));
   });
   ipcMain.handle('definicoes:escolher-pasta', async (e) => {
     const win = BrowserWindow.fromWebContents(e.sender);
@@ -154,6 +191,9 @@ if (!tratarEventoSquirrel()) {
       }
 
       registarIpc();
+      // OBS name card: the controller follows it through the culto state
+      aoMudarObs(difundir);
+      iniciarObs(); // never rejects — a busy port shows up in Definições
       iniciarMenuETray();
       criarJanelaPrincipal();
       iniciarAtualizacoes();
@@ -170,7 +210,10 @@ if (!tratarEventoSquirrel()) {
       });
     });
 
-    app.on('before-quit', () => { ctx.aSair = true; });
+    app.on('before-quit', () => {
+      ctx.aSair = true;
+      pararObs();
+    });
 
     app.on('window-all-closed', () => {
       if (process.platform !== 'darwin') app.quit();

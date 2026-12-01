@@ -32,6 +32,13 @@ export interface ItemEscala {
   substituto?: { nome: string } | null;
   /** Resolved display names, filled in by the main process before broadcasting. */
   pessoas?: string[];
+  /** Same people as `pessoas`, with name and role apart (for the OBS name card). */
+  pessoasDetalhe?: PessoaItem[];
+}
+
+export interface PessoaItem {
+  nome: string;
+  papel: string | null;
 }
 
 export interface Participante {
@@ -89,6 +96,38 @@ export interface EstadoCulto {
   pendentes: number;
   config: LiturgiaConfig | null;
   membros: { id: number; nome: string }[];
+  /** Name card on OBS / Streamlabs (what is on air + server status). */
+  obs: EstadoObs;
+}
+
+export interface CoresCartao {
+  fundo: string;
+  texto: string;
+  destaque: string;
+}
+
+/** What the OBS overlay page gets (/eventos and /estado). */
+export interface CartaoObs {
+  visivel: boolean;
+  nome: string;
+  subtitulo: string;
+  cores: CoresCartao;
+}
+
+/** Name card as the controller sees it. */
+export interface EstadoObs {
+  visivel: boolean;
+  nome: string;
+  subtitulo: string;
+  /** The overlay server is running. */
+  ativo: boolean;
+  url: string;
+  /** Why the server is not running although it is turned on. */
+  erro?: string;
+  /** Seconds before the card hides by itself (0 = never). */
+  autoEsconder: number;
+  /** Person buttons send the full name instead of first + last. */
+  nomeCompleto: boolean;
 }
 
 export interface Limites {

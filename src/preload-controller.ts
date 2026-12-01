@@ -19,6 +19,21 @@ contextBridge.exposeInMainWorld('controllerAPI', {
   /** Close the song open in LouvorJA. */
   pararLouvorJA: () => ipcRenderer.invoke('louvorja:parar'),
 
+  /** Show the name card on OBS / Streamlabs. */
+  obsMostrar: (nome: string, subtitulo: string) => {
+    ipcRenderer.send('obs:mostrar', { nome, subtitulo });
+  },
+
+  /** Hide the name card. */
+  obsEsconder: () => {
+    ipcRenderer.send('obs:esconder');
+  },
+
+  /** Hide the card by itself after these seconds (0 = never). */
+  obsAutoEsconder: (segundos: number) => {
+    ipcRenderer.send('obs:auto-esconder', segundos);
+  },
+
   /** Ask the main process to push the current state. */
   requestState: () => {
     ipcRenderer.send('controller-request-state');

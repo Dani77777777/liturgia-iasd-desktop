@@ -270,7 +270,7 @@ export function alternarJanelaControlo() {
   const l = limitesGuardados('controlo');
   const win = new BrowserWindow({
     width: l?.width ?? 280,
-    height: l?.height ?? 500,
+    height: l?.height ?? 620, // room for the OBS name card section
     x: l?.x,
     y: l?.y,
     minWidth: 240,

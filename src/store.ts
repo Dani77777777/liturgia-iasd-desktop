@@ -20,6 +20,16 @@ export interface Guardado {
   louvorjaToken?: string;
   /** Song picked in LouvorJA for each liturgy "musica" text, so it opens straight away next time. */
   louvorjaEscolhas?: Record<string, MusicaLouvorJA>;
+  /** OBS name card server (on when missing). */
+  obsAtivo?: boolean;
+  /** OBS server port (7171 when missing). */
+  obsPorta?: number;
+  /** Listen on 0.0.0.0 so OBS on another computer can use it. */
+  obsRede?: boolean;
+  /** Seconds before the card hides by itself (0 or missing = never). */
+  obsAutoEsconder?: number;
+  /** Card shows the full name from the liturgy (otherwise first + last). */
+  obsNomeCompleto?: boolean;
 }
 
 // electron-store is loaded lazily (see iniciarStore) — typed loosely on purpose.

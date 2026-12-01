@@ -8,4 +8,5 @@ contextBridge.exposeInMainWorld('definicoes', {
   abrirLogs: () => ipcRenderer.send('definicoes:abrir-logs'),
   sincronizar: () => ipcRenderer.invoke('definicoes:sincronizar'),
   testarLouvorJA: () => ipcRenderer.invoke('definicoes:testar-louvorja'),
+  copiar: (texto: string) => ipcRenderer.invoke('definicoes:copiar', texto),
 });
