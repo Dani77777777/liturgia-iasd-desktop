@@ -37,10 +37,11 @@ Wrapper Electron para a aplicação de gestão de liturgia da IASD, permitindo u
 
 A app serve uma página transparente em `http://127.0.0.1:7171/overlay` (porta em Ficheiro › Definições… › OBS / Streamlabs).
 
-- **OBS Studio:** Fontes › **+** › **Navegador** › URL `http://127.0.0.1:7171/overlay`, largura 1920, altura 1080.
+- **OBS Studio:** Fontes › **+** › **Navegador** › URL `http://127.0.0.1:7171/overlay`, largura e altura iguais às da cena (normalmente 1920×1080). Não mude o tamanho esticando a fonte na cena: use as propriedades da fonte, senão fica desfocado.
 - **Streamlabs Desktop:** **+ Fonte** › **Browser Source** › o mesmo URL, 1920×1080.
 - Ponha a fonte **no topo da cena**, para ficar por cima da câmara.
-- Os botões das pessoas põem no cartão só o primeiro e o último nome ("Daniel Oliveira Pereira" → "Daniel Pereira"; "João dos Santos", "Maria Sousa e Silva", "João Silva Filho" e títulos como "Pr." ficam corretos). Para o nome todo: Definições › OBS / Streamlabs › "Mostrar o nome completo". O nome escrito à mão vai sempre tal como está.
+- O cartão ajusta-se ao tamanho da fonte e pode ocupar toda a largura menos uma margem; um nome que não caiba fica com a letra mais pequena (até metade) em vez de "…".
+- Quem tiver **alcunha** no site (Membros) aparece no cartão com a alcunha. Os outros: os botões das pessoas põem no cartão só o primeiro e o último nome ("Daniel Oliveira Pereira" → "Daniel Pereira"; "João dos Santos", "Maria Sousa e Silva", "João Silva Filho" e títulos como "Pr." ficam corretos). Para o nome todo: Definições › OBS / Streamlabs › "Mostrar o nome completo". O nome escrito à mão vai sempre tal como está.
 - Opcional no URL: `?pos=esquerda|centro|direita` e `?escala=1.0` (ex.: `/overlay?pos=direita&escala=0.8`).
 - OBS noutro computador: ative "Permitir outros computadores na rede" nas Definições e use o URL com o IP que aparece lá (o Windows pode pedir para autorizar a app na firewall).
 

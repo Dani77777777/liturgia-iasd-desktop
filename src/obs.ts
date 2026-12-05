@@ -262,7 +262,10 @@ export async function aplicarDefinicoesObs() {
 }
 
 // ---------------------------------------------------------------------------
-// Overlay page (self-contained, transparent, made for 1920x1080)
+// Overlay page (self-contained, transparent). Drawn for 1920x1080 and scaled
+// to whatever size the Browser Source has (OBS defaults to 800x600), so the
+// card keeps its proportions and can use the whole width minus the margins.
+// A name too long for that width gets a smaller font instead of "…".
 // Kept to ES2017 and older CSS: OBS/Streamlabs ship older Chromium builds.
 // ---------------------------------------------------------------------------
 
@@ -292,6 +295,7 @@ const PAGINA_OVERLAY = `<!DOCTYPE html>
   .caixa::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: var(--fundo); opacity: .9; }
   .nome, .sub { position: relative; color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     text-shadow: 0 .1rem .4rem rgba(0, 0, 0, .25); }
+  /* Font size set by ajustarTexto() when the text does not fit */
   .nome { font-size: 3.5rem; font-weight: 700; line-height: 1.15; }
   .sub { font-size: 1.875rem; line-height: 1.25; margin-top: .2rem; opacity: .85; }
   .sub:empty { display: none; }
@@ -310,11 +314,35 @@ const PAGINA_OVERLAY = `<!DOCTYPE html>
   if (pos !== 'centro' && pos !== 'direita') pos = 'esquerda';
   document.body.className = 'pos-' + pos;
   var escala = Math.min(3, Math.max(0.25, parseFloat(q.get('escala')) || 1));
-  document.documentElement.style.fontSize = (16 * escala) + 'px';
 
   var cartao = document.getElementById('cartao');
   var elNome = document.getElementById('nome');
   var elSub = document.getElementById('sub');
+
+  // Base sizes in rem (1rem = 16px on a 1920x1080 page) and the smallest they may shrink to.
+  var TAMANHOS = [[elNome, 3.5], [elSub, 1.875]];
+  var MINIMO = 0.5;
+
+  // Too long for the width available: shrink the font just enough (down to half), "…" only past that.
+  function ajustarTexto() {
+    for (var i = 0; i < TAMANHOS.length; i++) {
+      var el = TAMANHOS[i][0], base = TAMANHOS[i][1];
+      el.style.fontSize = base + 'rem';
+      if (!el.textContent || el.scrollWidth <= el.clientWidth + 1) continue;
+      var fator = Math.max(MINIMO, (el.clientWidth / el.scrollWidth) * 0.98);
+      el.style.fontSize = (base * fator) + 'rem';
+    }
+  }
+
+  // Everything is in rem, so the whole card follows the size of the page.
+  function ajustarTamanho() {
+    var w = window.innerWidth || 1920, h = window.innerHeight || 1080;
+    var pagina = Math.min(w / 1920, h / 1080);
+    document.documentElement.style.fontSize = (16 * escala * pagina) + 'px';
+    ajustarTexto();
+  }
+  window.addEventListener('resize', ajustarTamanho);
+  ajustarTamanho();
   var ESCONDIDO = { visivel: false, nome: '', subtitulo: '' };
   var desejado = ESCONDIDO; // last state from the app
   var noEcra = null;        // { nome, subtitulo } on screen, or null
@@ -334,6 +362,7 @@ const PAGINA_OVERLAY = `<!DOCTYPE html>
     if (!noEcra && quer) {
       elNome.textContent = quer.nome;
       elSub.textContent = quer.subtitulo || '';
+      ajustarTexto();
       noEcra = { nome: quer.nome, subtitulo: quer.subtitulo };
       void cartao.offsetWidth; // start the transition from the hidden position
       cartao.classList.add('dentro');
