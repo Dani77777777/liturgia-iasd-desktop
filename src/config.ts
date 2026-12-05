@@ -6,6 +6,9 @@ export const USE_DEV = process.env.NODE_ENV === 'development' || process.argv.in
 
 /** GitHub Releases feed used by Squirrel (Windows only). */
 export const UPDATE_SERVER_URL = 'https://github.com/Dani77777777/liturgia-iasd-desktop/releases/latest/download';
+/** Mac has no automatic updates (unsigned app): it only checks for a newer release and links to it. */
+export const ULTIMA_VERSAO_API = 'https://api.github.com/repos/Dani77777777/liturgia-iasd-desktop/releases/latest';
+export const PAGINA_TRANSFERENCIA = 'https://github.com/Dani77777777/liturgia-iasd-desktop/releases/latest';
 export const AUTO_UPDATE_ENABLED = !USE_DEV && process.platform === 'win32';
 
 // Original Supabase. Public "anon" key — the same one the website ships to every browser.

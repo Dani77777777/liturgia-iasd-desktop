@@ -33,6 +33,8 @@ export interface Guardado {
   obsNomeCompleto?: boolean;
   /** Another church's installation (site + its Supabase). Missing = the original site. */
   ligacao?: Ligacao;
+  /** Mac: newest version already offered for download (asked once per version). */
+  versaoAvisada?: string;
 }
 
 // electron-store is loaded lazily (see iniciarStore) — typed loosely on purpose.

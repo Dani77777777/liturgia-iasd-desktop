@@ -1,14 +1,30 @@
 import { dialog, shell } from 'electron';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { MESES, MODELO_PPTX_NOME } from './config';
 import { eventoAtual } from './estado-culto';
 import { ler } from './store';
 
+/** Mounted drives: D:\ … on Windows, /Volumes/* on a Mac, /media and /run/media on Linux. */
+function discos(): string[] {
+  if (process.platform === 'win32') return [...'DEFGHIJKLMNOPQRSTUVWXYZABC'].map(letra => `${letra}:\\`);
+  const utilizador = os.userInfo().username;
+  const raizes = process.platform === 'darwin'
+    ? ['/Volumes']
+    : [`/media/${utilizador}`, `/run/media/${utilizador}`, '/media', '/mnt'];
+  const lista: string[] = [];
+  for (const raiz of raizes) {
+    try {
+      for (const nome of fs.readdirSync(raiz)) lista.push(path.join(raiz, nome));
+    } catch { /* does not exist */ }
+  }
+  return lista;
+}
+
 /** External drive with "Cultos" and "Modelo" at its root (legacy auto-detection). */
 function detetarDisco(): string | null {
-  for (const letra of 'DEFGHIJKLMNOPQRSTUVWXYZABC') {
-    const disco = `${letra}:\\`;
+  for (const disco of discos()) {
     try {
       if (fs.existsSync(path.join(disco, 'Cultos')) && fs.existsSync(path.join(disco, 'Modelo'))) return disco;
     } catch { /* restricted drive */ }
