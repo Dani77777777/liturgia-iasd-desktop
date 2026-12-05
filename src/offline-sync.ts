@@ -53,6 +53,10 @@ export async function sincronizar(silencioso = false): Promise<{ success: boolea
 
     // Optional (only exists after the 2026-09-27 migration)
     const { data: config } = await supabase.from('dbLiturgiaConfig').select('*').eq('igreja_id', igrejaId).maybeSingle();
+    // Optional (only exists after the 2026-12-05 migration)
+    const { data: alcunhas } = membros.length
+      ? await supabase.from('dbLiturgiaAlcunhas').select('membro_id, alcunha').in('membro_id', membros.map(m => m.id))
+      : { data: [] };
 
     const dados: DadosOffline = {
       lastSync: new Date().toISOString(),
@@ -64,6 +68,7 @@ export async function sincronizar(silencioso = false): Promise<{ success: boolea
       escalas,
       cargos,
       config: config ?? null,
+      alcunhas: alcunhas ?? [],
     };
     gravar('offlineData', dados);
     console.log(`Sincronização: ${eventos.length} cultos, ${escalas.length} itens (igreja ${igrejaId}).`);

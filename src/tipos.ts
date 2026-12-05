@@ -39,6 +39,8 @@ export interface ItemEscala {
 export interface PessoaItem {
   nome: string;
   papel: string | null;
+  /** Nickname for the OBS card (website › Membros); the full name stays in `nome`. */
+  alcunha?: string | null;
 }
 
 export interface Participante {
@@ -70,6 +72,13 @@ export interface DadosOffline {
   escalas: ItemEscala[];
   cargos: { id: number; evento_id: number; funcao_id: number; pessoa_id?: number | null; pessoa_nome?: string | null; substituto_id?: number | null }[];
   config: LiturgiaConfig | null;
+  /** Nicknames of the church's members (missing before 1.7.0 or the 2026-12-05 migration). */
+  alcunhas?: Alcunha[];
+}
+
+export interface Alcunha {
+  membro_id: number;
+  alcunha: string;
 }
 
 /** Change made while offline, waiting to be sent to Supabase. */

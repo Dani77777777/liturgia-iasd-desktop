@@ -401,6 +401,7 @@
       padding: 4px 8px; font-size: 12px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .obs-pessoas button:hover { background: var(--border); }
+    .obs-pessoas .alcunha { color: var(--muted); }
     .obs-pessoas button.no-ar { border-color: var(--red); color: #fff; background: rgba(239, 68, 68, 0.25); }
     .obs-manual { display: flex; flex-direction: column; gap: 4px; }
     .obs-manual input, .obs-rodape select {
@@ -912,10 +913,17 @@
         elObsPessoas.innerHTML = '';
         for (const p of pessoas) {
           const b = document.createElement('button');
-          // The button keeps the full name; the card gets the short one (unless set otherwise)
-          const nome = obs.nomeCompleto ? p.nome : nomeCurto(p.nome);
+          // The button keeps the full name; the card gets the nickname (website › Membros)
+          // or else the short name (unless set otherwise). A nickname is never shortened.
+          const nome = p.alcunha || (obs.nomeCompleto ? p.nome : nomeCurto(p.nome));
           const subtitulo = p.papel || item.titulo;
           b.textContent = p.nome;
+          if (p.alcunha) {
+            const a = document.createElement('span');
+            a.className = 'alcunha';
+            a.textContent = ` · ${p.alcunha}`;
+            b.appendChild(a);
+          }
           b.title = `No cartão: ${nome} — ${subtitulo}`;
           b.dataset.nome = nome;
           b.dataset.sub = subtitulo;

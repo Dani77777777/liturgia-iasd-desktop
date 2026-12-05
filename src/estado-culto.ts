@@ -3,7 +3,7 @@ import { atualizarUi, avisar, ctx, viva } from './contexto';
 import { gravar, ler } from './store';
 import { definirItemAtual, erroDeRede, supabase } from './supabase';
 import { estadoObs } from './obs';
-import { ComandoCulto, DadosOffline, EstadoCulto, Evento, ItemEscala, Participante, PessoaItem } from './tipos';
+import { Alcunha, ComandoCulto, DadosOffline, EstadoCulto, Evento, ItemEscala, Participante, PessoaItem } from './tipos';
 
 /**
  * The service currently open in the panel and its schedule.
@@ -14,6 +14,13 @@ let evento: Evento | null = null;
 let escala: ItemEscala[] = [];
 /** Name of whoever holds each role of the open service (for items linked to a role). */
 let nomesPorFuncao: Record<number, string> = {};
+/** Member id of whoever holds each role (to find their nickname). */
+let idsPorFuncao: Record<number, number> = {};
+/** Nicknames for the OBS card (membro_id → alcunha). */
+let alcunhas = new Map<number, string>();
+/** Online nicknames are fetched at most once a minute (they rarely change). */
+const ALCUNHAS_MS = 60000;
+let alcunhasLidas = 0;
 let semLigacao = false;
 let poll: ReturnType<typeof setInterval> | null = null;
 
@@ -91,6 +98,7 @@ function participantesDoItem(item: ItemEscala, nomeMembro: (id?: number | null) 
   if (Array.isArray(item.participantes)) return item.participantes;
   if (item.pessoa_id || item.pessoa_nome) {
     return [{
+      pessoa_id: item.pessoa_id ?? null,
       nome: item.membro?.nome ?? nomeMembro(item.pessoa_id) ?? item.pessoa_nome ?? null,
       substituto_id: item.substituto_id ?? null,
       substituto_nome: item.substituto?.nome ?? nomeMembro(item.substituto_id) ?? null,
@@ -102,17 +110,38 @@ function participantesDoItem(item: ItemEscala, nomeMembro: (id?: number | null) 
 function comPessoas(itens: ItemEscala[], nomeMembro: (id?: number | null) => string | undefined): ItemEscala[] {
   return itens.map(item => {
     const detalhe = participantesDoItem(item, nomeMembro)
-      .map(p => ({
-        nome: (p.funcao_id ? nomesPorFuncao[p.funcao_id] : (p.substituto_id ? p.substituto_nome : p.nome)) || '',
-        papel: p.papel || null,
-      }))
-      .filter((p): p is PessoaItem => !!p.nome);
+      .map((p): PessoaItem => {
+        // The member who actually takes part: the role holder, the substitute or the person
+        const id = p.funcao_id ? idsPorFuncao[p.funcao_id] : (p.substituto_id || p.pessoa_id);
+        return {
+          nome: (p.funcao_id ? nomesPorFuncao[p.funcao_id] : (p.substituto_id ? p.substituto_nome : p.nome)) || '',
+          papel: p.papel || null,
+          alcunha: (id && alcunhas.get(id)) || null,
+        };
+      })
+      .filter(p => !!p.nome);
     return {
       ...item,
       pessoas: detalhe.map(p => (p.papel ? `${p.nome} (${p.papel})` : p.nome)),
       pessoasDetalhe: detalhe,
     };
   });
+}
+
+function definirAlcunhas(lista: Alcunha[] | null | undefined) {
+  alcunhas = new Map((lista || []).filter(a => a.alcunha?.trim()).map(a => [a.membro_id, a.alcunha.trim()]));
+}
+
+/** Nicknames online. Keeps the last ones if the table is missing or the internet fails. */
+async function atualizarAlcunhasOnline() {
+  if (Date.now() - alcunhasLidas < ALCUNHAS_MS) return;
+  alcunhasLidas = Date.now();
+  try {
+    const { data, error } = await supabase.from('dbLiturgiaAlcunhas').select('membro_id, alcunha');
+    if (!error) definirAlcunhas(data);
+  } catch (e) {
+    console.warn('Alcunhas não lidas', e);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -157,10 +186,15 @@ async function carregarEscala() {
     const membros = new Map((dados?.membros || []).map(m => [m.id, m.nome]));
     const nomeMembro = (id?: number | null) => (id ? membros.get(id) : undefined);
     nomesPorFuncao = {};
+    idsPorFuncao = {};
     for (const c of (dados?.cargos || []).filter(c => c.evento_id === evento!.id)) {
       const nome = (c.substituto_id && nomeMembro(c.substituto_id)) || nomeMembro(c.pessoa_id) || c.pessoa_nome;
       if (nome) nomesPorFuncao[c.funcao_id] = nome;
+      const id = c.substituto_id || c.pessoa_id;
+      if (id) idsPorFuncao[c.funcao_id] = id;
     }
+    definirAlcunhas(dados?.alcunhas);
+    alcunhasLidas = 0; // back online → fetch them again straight away
     escala = comPessoas(escalaOffline(evento.id), nomeMembro);
     semLigacao = false;
     return difundir();
@@ -171,8 +205,9 @@ async function carregarEscala() {
   const versaoInicial = versao;
   const [esc, car, ev] = await Promise.all([
     supabase.from('dbEscalas').select('*, membro:pessoa_id(nome), substituto:substituto_id(nome)').eq('evento_id', eventoId).order('ordem'),
-    supabase.from('dbEventoCargos').select('funcao_id, pessoa_nome, substituto_id, membro:pessoa_id(nome), substituto:substituto_id(nome)').eq('evento_id', eventoId),
+    supabase.from('dbEventoCargos').select('funcao_id, pessoa_id, pessoa_nome, substituto_id, membro:pessoa_id(nome), substituto:substituto_id(nome)').eq('evento_id', eventoId),
     supabase.from('dbEventos').select('*').eq('id', eventoId).maybeSingle(), // picks up messages sent from the website
+    atualizarAlcunhasOnline(),
   ]);
   // Something was pressed while this was loading (or is still being sent): this data is older than the screen.
   if (versaoInicial !== versao || aEnviar > 0 || evento?.id !== eventoId) return;
@@ -182,10 +217,13 @@ async function carregarEscala() {
     semLigacao = true;
   } else {
     nomesPorFuncao = {};
-    type Cargo = { funcao_id: number; pessoa_nome: string | null; substituto_id: number | null; membro: { nome: string } | null; substituto: { nome: string } | null };
+    idsPorFuncao = {};
+    type Cargo = { funcao_id: number; pessoa_id: number | null; pessoa_nome: string | null; substituto_id: number | null; membro: { nome: string } | null; substituto: { nome: string } | null };
     for (const c of (car.data || []) as unknown as Cargo[]) {
       const nome = (c.substituto_id && c.substituto?.nome) || c.membro?.nome || c.pessoa_nome;
       if (nome) nomesPorFuncao[c.funcao_id] = nome;
+      const id = c.substituto_id || c.pessoa_id;
+      if (id) idsPorFuncao[c.funcao_id] = id;
     }
     escala = comPessoas(esc.data || [], () => undefined);
     semLigacao = false;
