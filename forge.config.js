@@ -39,6 +39,7 @@ module.exports = {
     // Mac - DMG
     {
       name: '@electron-forge/maker-dmg',
+      platforms: ['darwin'],
       config: {
         format: 'ULFO',
         icon: './build/icon.icns',

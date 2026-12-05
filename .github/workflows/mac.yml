@@ -1,0 +1,75 @@
+# Versão para Mac (.dmg), compilada num Mac do GitHub.
+# - Ao publicar uma release (gh release create …), junta-lhe os dois .dmg.
+# - À mão (Actions › Versão para Mac › Run workflow): sem "tag" só compila,
+#   para testar (os .dmg ficam nos "Artifacts" da execução); com "tag" junta-os
+#   a essa release.
+# A app não é assinada pela Apple (só assinatura "ad-hoc", obrigatória nos Macs
+# com chip Apple): na primeira vez é preciso autorizar em Definições do Sistema.
+
+name: Versão para Mac
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release onde pôr os .dmg (ex.: v1.9.0). Vazio = só compilar.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Empacotar
+        run: npx electron-forge package --platform=darwin --arch=${{ matrix.arch }}
+
+      - name: Assinatura ad-hoc
+        run: |
+          APP="out/Liturgia IASD-darwin-${{ matrix.arch }}/Liturgia IASD.app"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+
+      - name: Criar o .dmg
+        run: npx electron-forge make --skip-package --platform=darwin --arch=${{ matrix.arch }} --targets=@electron-forge/maker-dmg
+
+      - name: Dar nome ao ficheiro
+        run: |
+          DMG="$(find out/make -name '*.dmg' | head -n 1)"
+          test -n "$DMG"
+          mv "$DMG" "LiturgiaIASD-mac-${{ matrix.arch }}.dmg"
+          ls -la LiturgiaIASD-mac-*.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiturgiaIASD-mac-${{ matrix.arch }}
+          path: LiturgiaIASD-mac-${{ matrix.arch }}.dmg
+
+      - name: Juntar à release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "LiturgiaIASD-mac-${{ matrix.arch }}.dmg" --clobber
