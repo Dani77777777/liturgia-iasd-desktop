@@ -34,6 +34,17 @@
   <h1>Definições</h1>
 
   <section>
+    <h2>Igreja / site</h2>
+    <p class="ajuda">Endereço do site da liturgia da sua igreja. Deixe vazio para o site original (Abrantes, Tomar e Entroncamento). Ao mudar, a cópia offline é apagada e o programa reinicia.</p>
+    <label for="site">Endereço do site</label>
+    <div class="linha">
+      <input type="text" id="site" placeholder="liturgia-iasd.vercel.app (original)" spellcheck="false">
+      <button id="mudar-site" class="primario">Ligar</button>
+    </div>
+    <div class="detetado" id="site-resultado"></div>
+  </section>
+
+  <section>
     <h2>PowerPoint e pasta dos cultos</h2>
     <p class="ajuda">Por omissão o programa procura um disco com as pastas <b>Cultos</b> e <b>Modelo</b> na raiz. Se usar outra pasta (ex.: OneDrive), escolha-a aqui.</p>
 

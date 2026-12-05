@@ -29,6 +29,7 @@ Wrapper Electron para a aplicação de gestão de liturgia da IASD, permitindo u
 | `offline-sync.ts` | Cópia offline da igreja escolhida |
 | `powerpoint.ts` | Pasta do dia e ficheiro `.pptx` |
 | `louvorja.ts` | Procurar e abrir/fechar músicas no LouvorJA (API v2) |
+| `ligacao.ts` | Site/Supabase da igreja (Definições › Igreja / site, via `/api/ligacao` do site) |
 | `obs.ts` | Servidor HTTP local do cartão de nome para o OBS/Streamlabs (`/overlay`, `/eventos`, `/estado`) |
 | `updater.ts` / `menu.ts` / `logger.ts` / `store.ts` | Atualizações, menu + bandeja, registos, persistência |
 | `offline/` | Página offline (`index.html`) e projeção offline (`present.html`) |
@@ -142,7 +143,11 @@ rm -rf icon.iconset
 ## 🌐 Integração
 A aplicação aponta por defeito para:
 - Desenvolvimento: `http://localhost:3000`
-- Produção: `https://liturgia-iasd.vercel.app`
+- Produção: `https://liturgia-iasd.vercel.app` (Abrantes, Tomar, Entroncamento)
+
+Outras igrejas têm o seu próprio site e Supabase: em **Ficheiro › Definições… › Igreja / site** escreve-se o endereço do site
+(ex.: `liturgia-lisboa.vercel.app`). A app pede ao site o Supabase em `/api/ligacao`, apaga a cópia offline e reinicia.
+Vazio = site original. Guia completo: `NOVA-IGREJA.md` no repositório do site.
 
 ## 🔄 Auto-Update (Atualizações Automáticas)
 

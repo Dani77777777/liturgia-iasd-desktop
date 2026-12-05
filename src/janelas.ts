@@ -1,6 +1,7 @@
 import { BrowserWindow, Display, dialog, nativeImage, screen, shell } from 'electron';
 import * as path from 'path';
-import { BASE_URL, PROD_URL, DEV_URL } from './config';
+import { DEV_URL } from './config';
+import { urlSite } from './ligacao';
 import { atualizarUi, avisar, ctx, viva } from './contexto';
 import { carregarEventoOnline, definirEvento, difundir, eventoAtual, garantirSync } from './estado-culto';
 import { aoMudarIgreja } from './offline-sync';
@@ -9,7 +10,7 @@ import { aoFecharProjecao } from './updater';
 
 const icone = () => nativeImage.createFromPath(path.join(__dirname, '..', 'build', 'icon.png'));
 const pagina = (nome: string) => path.join(__dirname, nome);
-const ehPainelWeb = (url: string) => url.startsWith(PROD_URL) || url.startsWith(DEV_URL);
+const ehPainelWeb = (url: string) => url.startsWith(`${urlSite()}/`) || url === urlSite() || url.startsWith(DEV_URL);
 
 // ---------------------------------------------------------------------------
 // Window position memory
@@ -70,7 +71,7 @@ export function criarJanelaPrincipal() {
   lembrarLimites(win, 'principal');
   ctx.mainWindow = win;
 
-  win.loadURL(`${BASE_URL}/liturgia/agenda?view=hoje`).catch((e: unknown) => {
+  win.loadURL(`${urlSite()}/liturgia/agenda?view=hoje`).catch((e: unknown) => {
     console.error('Falha ao carregar o painel:', e);
     mudarParaOffline();
   });
@@ -151,7 +152,7 @@ export function voltarParaOnline() {
   ctx.isOfflineMode = false;
   const ev = eventoAtual();
   if (viva(ctx.mainWindow)) {
-    ctx.mainWindow.loadURL(ev ? `${BASE_URL}/liturgia/evento/${ev.id}` : `${BASE_URL}/liturgia/agenda?view=hoje`);
+    ctx.mainWindow.loadURL(ev ? `${urlSite()}/liturgia/evento/${ev.id}` : `${urlSite()}/liturgia/agenda?view=hoje`);
   }
   if (viva(ctx.presentationWindow) && ev) abrirProjecaoDoCulto();
   garantirSync();
@@ -238,7 +239,7 @@ export function abrirProjecaoDoCulto() {
   const ev = eventoAtual();
   if (!ev) return;
   if (ctx.isOfflineMode) criarJanelaProjecao(w => w.loadFile(pagina('offline/present.html')));
-  else criarJanelaProjecao(w => w.loadURL(`${BASE_URL}/present/${ev.id}`));
+  else criarJanelaProjecao(w => w.loadURL(`${urlSite()}/present/${ev.id}`));
 }
 
 export function fecharProjecao() {

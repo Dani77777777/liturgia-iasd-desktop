@@ -10,7 +10,9 @@ import { iniciarMenuETray } from './menu';
 import { aoMudarObs, aplicarDefinicoesObs, AUTO_ESCONDER_OPCOES, definirAutoEsconder, esconderCartao, infoObs, iniciarObs, mostrarCartao, pararObs, portaValida } from './obs';
 import { agendarSincronizacaoSilenciosa, aoMudarIgreja, sincronizar } from './offline-sync';
 import { localizarPastas } from './powerpoint';
+import { mudarSite, urlSite } from './ligacao';
 import { gravar, iniciarStore, ler } from './store';
+import { ligarSupabase } from './supabase';
 import { ComandoCulto } from './tipos';
 import { iniciarAtualizacoes } from './updater';
 
@@ -124,6 +126,8 @@ function registarIpc() {
       ultimaSincronizacao: offline?.lastSync ?? null,
       pendentes: contarPendentes(),
       versao: app.getVersion(),
+      site: urlSite(),
+      sitePersonalizado: !!ler('ligacao'),
       louvorjaEndereco: ler('louvorjaEndereco') ?? '',
       louvorjaToken: ler('louvorjaToken') ?? '',
       obs: infoObs(),
@@ -168,6 +172,7 @@ function registarIpc() {
   });
   ipcMain.on('definicoes:abrir-logs', () => shell.openPath(pastaLogs()));
   ipcMain.handle('definicoes:sincronizar', () => sincronizar());
+  ipcMain.handle('definicoes:mudar-site', (_e, texto: unknown) => mudarSite(typeof texto === 'string' ? texto.slice(0, 300) : ''));
   ipcMain.handle('definicoes:testar-louvorja', () => testarLouvorJA());
 }
 
@@ -189,6 +194,7 @@ if (!tratarEventoSquirrel()) {
       } catch (err) {
         console.error('Falha ao iniciar a store:', err);
       }
+      ligarSupabase(); // another church's installation, if chosen in Definições
 
       registarIpc();
       // OBS name card: the controller follows it through the culto state

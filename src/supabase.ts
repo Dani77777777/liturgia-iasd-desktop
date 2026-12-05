@@ -1,9 +1,22 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
+import { dadosSupabase } from './ligacao';
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+const criar = (url: string, chave: string) => createClient(url, chave, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
+
+/** Replaced by ligarSupabase() once the store is read (another church's installation). */
+export let supabase = criar(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/** Use the Supabase chosen in Definições (call after iniciarStore). */
+export function ligarSupabase() {
+  const { url, chave } = dadosSupabase();
+  if (url !== SUPABASE_URL || chave !== SUPABASE_ANON_KEY) {
+    supabase = criar(url, chave);
+    console.log('Supabase:', url);
+  }
+}
 
 const PAGINA = 1000; // PostgREST returns at most 1000 rows per request
 

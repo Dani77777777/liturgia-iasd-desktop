@@ -1,4 +1,5 @@
 import type { MusicaLouvorJA } from './louvorja';
+import type { Ligacao } from './ligacao';
 import { AlteracaoPendente, DadosOffline, Limites } from './tipos';
 
 export interface Guardado {
@@ -30,6 +31,8 @@ export interface Guardado {
   obsAutoEsconder?: number;
   /** Card shows the full name from the liturgy (otherwise first + last). */
   obsNomeCompleto?: boolean;
+  /** Another church's installation (site + its Supabase). Missing = the original site. */
+  ligacao?: Ligacao;
 }
 
 // electron-store is loaded lazily (see iniciarStore) — typed loosely on purpose.

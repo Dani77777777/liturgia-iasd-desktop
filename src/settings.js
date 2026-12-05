@@ -40,6 +40,7 @@ async function carregar() {
   $('offline-info').textContent = `Igreja guardada: ${d.igreja ?? '—'}. Última sincronização: ${sync}.` +
     (d.pendentes ? ` ${d.pendentes} alteração(ões) feitas offline por enviar.` : '');
   $('versao').textContent = `Versão ${d.versao}`;
+  if (document.activeElement !== $('site')) $('site').value = d.sitePersonalizado ? d.site.replace(/^https:\/\//, '') : '';
   $('lja-endereco').value = d.louvorjaEndereco;
   $('lja-token').value = d.louvorjaToken;
   mostrarObs(d.obs);
@@ -123,6 +124,28 @@ $('obs-porta').onchange = (e) => {
   }
   guardar({ obsPorta: p });
 };
+// Another church's installation
+async function mudarSite() {
+  const b = $('mudar-site');
+  const res = $('site-resultado');
+  b.disabled = true;
+  res.className = 'detetado';
+  res.textContent = 'A ligar…';
+  const r = await api.mudarSite($('site').value);
+  b.disabled = false;
+  if (!r.ok) {
+    res.className = 'detetado falta';
+    res.textContent = `⚠ ${r.erro}`;
+  } else if (r.reinicia) {
+    b.disabled = true;
+    res.textContent = `✓ Ligado a ${r.site}. O programa vai reiniciar…`;
+  } else {
+    res.textContent = `✓ Já está ligado a ${r.site}.`;
+  }
+}
+$('mudar-site').onclick = mudarSite;
+$('site').onkeydown = (e) => { if (e.key === 'Enter') mudarSite(); };
+
 $('sincronizar').onclick = async () => {
   $('sincronizar').disabled = true;
   $('sincronizar').textContent = 'A sincronizar…';

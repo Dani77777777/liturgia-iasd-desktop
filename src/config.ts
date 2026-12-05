@@ -1,14 +1,14 @@
 export const DEV_URL = 'http://localhost:3000';
+/** Original site (Abrantes / Tomar / Entroncamento). Other churches set theirs in Definições (see ligacao.ts). */
 export const PROD_URL = 'https://liturgia-iasd.vercel.app';
 /** `npm run dev` passes --dev so the app uses the local Next.js server. */
 export const USE_DEV = process.env.NODE_ENV === 'development' || process.argv.includes('--dev');
-export const BASE_URL = USE_DEV ? DEV_URL : PROD_URL;
 
 /** GitHub Releases feed used by Squirrel (Windows only). */
 export const UPDATE_SERVER_URL = 'https://github.com/Dani77777777/liturgia-iasd-desktop/releases/latest/download';
 export const AUTO_UPDATE_ENABLED = !USE_DEV && process.platform === 'win32';
 
-// Public "anon" key — the same one the website ships to every browser.
+// Original Supabase. Public "anon" key — the same one the website ships to every browser.
 // Access control lives in Supabase, not in hiding this value.
 export const SUPABASE_URL = 'https://qzmigrvjpanjoalsdsaa.supabase.co';
 export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF6bWlncnZqcGFuam9hbHNkc2FhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM2Njk3MTEsImV4cCI6MjA3OTI0NTcxMX0._tK29U5QdHgTN7JvwKn7H7lQgLTDZ4Heb-l4Y9Pj5HM';
