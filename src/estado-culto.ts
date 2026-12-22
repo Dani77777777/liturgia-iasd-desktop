@@ -3,7 +3,8 @@ import { atualizarUi, avisar, ctx, viva } from './contexto';
 import { gravar, ler } from './store';
 import { definirItemAtual, erroDeRede, supabase } from './supabase';
 import { estadoObs } from './obs';
-import { Alcunha, ComandoCulto, DadosOffline, EstadoCulto, Evento, ItemEscala, Participante, PessoaItem } from './tipos';
+import { Cargo, pessoasDoItem, pessoasPorFuncao, textoPessoa } from './participantes';
+import { Alcunha, ComandoCulto, DadosOffline, EstadoCulto, Evento, ItemEscala } from './tipos';
 
 /**
  * The service currently open in the panel and its schedule.
@@ -12,10 +13,6 @@ import { Alcunha, ComandoCulto, DadosOffline, EstadoCulto, Evento, ItemEscala, P
  */
 let evento: Evento | null = null;
 let escala: ItemEscala[] = [];
-/** Name of whoever holds each role of the open service (for items linked to a role). */
-let nomesPorFuncao: Record<number, string> = {};
-/** Member id of whoever holds each role (to find their nickname). */
-let idsPorFuncao: Record<number, number> = {};
 /** Nicknames for the OBS card (membro_id → alcunha). */
 let alcunhas = new Map<number, string>();
 /** Online nicknames are fetched at most once a minute (they rarely change). */
@@ -91,40 +88,15 @@ export async function enviarPendentes(): Promise<{ enviados: number; falhados: n
 }
 
 // ---------------------------------------------------------------------------
-// People of each item (same rules as the website's lib/participantes.ts)
+// People of each item (rules in participantes.ts)
 // ---------------------------------------------------------------------------
 
-function participantesDoItem(item: ItemEscala, nomeMembro: (id?: number | null) => string | undefined): Participante[] {
-  if (Array.isArray(item.participantes)) return item.participantes;
-  if (item.pessoa_id || item.pessoa_nome) {
-    return [{
-      pessoa_id: item.pessoa_id ?? null,
-      nome: item.membro?.nome ?? nomeMembro(item.pessoa_id) ?? item.pessoa_nome ?? null,
-      substituto_id: item.substituto_id ?? null,
-      substituto_nome: item.substituto?.nome ?? nomeMembro(item.substituto_id) ?? null,
-    }];
-  }
-  return [];
-}
-
-function comPessoas(itens: ItemEscala[], nomeMembro: (id?: number | null) => string | undefined): ItemEscala[] {
+/** Fills in who takes part in each item, from the item itself and the team of the service. */
+function comPessoas(itens: ItemEscala[], cargos: Cargo[], nomeMembro: (id?: number | null) => string | undefined): ItemEscala[] {
+  const porFuncao = pessoasPorFuncao(cargos, nomeMembro);
   return itens.map(item => {
-    const detalhe = participantesDoItem(item, nomeMembro)
-      .map((p): PessoaItem => {
-        // The member who actually takes part: the role holder, the substitute or the person
-        const id = p.funcao_id ? idsPorFuncao[p.funcao_id] : (p.substituto_id || p.pessoa_id);
-        return {
-          nome: (p.funcao_id ? nomesPorFuncao[p.funcao_id] : (p.substituto_id ? p.substituto_nome : p.nome)) || '',
-          papel: p.papel || null,
-          alcunha: (id && alcunhas.get(id)) || null,
-        };
-      })
-      .filter(p => !!p.nome);
-    return {
-      ...item,
-      pessoas: detalhe.map(p => (p.papel ? `${p.nome} (${p.papel})` : p.nome)),
-      pessoasDetalhe: detalhe,
-    };
+    const detalhe = pessoasDoItem(item, porFuncao, nomeMembro, alcunhas);
+    return { ...item, pessoas: detalhe.map(textoPessoa), pessoasDetalhe: detalhe };
   });
 }
 
@@ -185,17 +157,10 @@ async function carregarEscala() {
     const dados = dadosOffline();
     const membros = new Map((dados?.membros || []).map(m => [m.id, m.nome]));
     const nomeMembro = (id?: number | null) => (id ? membros.get(id) : undefined);
-    nomesPorFuncao = {};
-    idsPorFuncao = {};
-    for (const c of (dados?.cargos || []).filter(c => c.evento_id === evento!.id)) {
-      const nome = (c.substituto_id && nomeMembro(c.substituto_id)) || nomeMembro(c.pessoa_id) || c.pessoa_nome;
-      if (nome) nomesPorFuncao[c.funcao_id] = nome;
-      const id = c.substituto_id || c.pessoa_id;
-      if (id) idsPorFuncao[c.funcao_id] = id;
-    }
     definirAlcunhas(dados?.alcunhas);
     alcunhasLidas = 0; // back online → fetch them again straight away
-    escala = comPessoas(escalaOffline(evento.id), nomeMembro);
+    const cargos = (dados?.cargos || []).filter(c => c.evento_id === evento!.id);
+    escala = comPessoas(escalaOffline(evento.id), cargos, nomeMembro);
     semLigacao = false;
     return difundir();
   }
@@ -205,7 +170,7 @@ async function carregarEscala() {
   const versaoInicial = versao;
   const [esc, car, ev] = await Promise.all([
     supabase.from('dbEscalas').select('*, membro:pessoa_id(nome), substituto:substituto_id(nome)').eq('evento_id', eventoId).order('ordem'),
-    supabase.from('dbEventoCargos').select('funcao_id, pessoa_id, pessoa_nome, substituto_id, membro:pessoa_id(nome), substituto:substituto_id(nome)').eq('evento_id', eventoId),
+    supabase.from('dbEventoCargos').select('funcao_id, pessoa_id, pessoa_nome, substituto_id, membro:pessoa_id(nome), substituto:substituto_id(nome)').eq('evento_id', eventoId).order('id'), // same order as the website
     supabase.from('dbEventos').select('*').eq('id', eventoId).maybeSingle(), // picks up messages sent from the website
     atualizarAlcunhasOnline(),
   ]);
@@ -216,16 +181,7 @@ async function carregarEscala() {
     if (!semLigacao) console.warn('Controlo: sem ligação ao Supabase', esc.error.message);
     semLigacao = true;
   } else {
-    nomesPorFuncao = {};
-    idsPorFuncao = {};
-    type Cargo = { funcao_id: number; pessoa_id: number | null; pessoa_nome: string | null; substituto_id: number | null; membro: { nome: string } | null; substituto: { nome: string } | null };
-    for (const c of (car.data || []) as unknown as Cargo[]) {
-      const nome = (c.substituto_id && c.substituto?.nome) || c.membro?.nome || c.pessoa_nome;
-      if (nome) nomesPorFuncao[c.funcao_id] = nome;
-      const id = c.substituto_id || c.pessoa_id;
-      if (id) idsPorFuncao[c.funcao_id] = id;
-    }
-    escala = comPessoas(esc.data || [], () => undefined);
+    escala = comPessoas(esc.data || [], (car.data || []) as unknown as Cargo[], () => undefined);
     semLigacao = false;
   }
   difundir();

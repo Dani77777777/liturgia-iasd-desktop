@@ -46,6 +46,7 @@ Para compilar só para testar: GitHub › Actions › **Versão para Mac** › R
 | `main.ts` | Arranque, eventos do Squirrel, IPC |
 | `janelas.ts` | Painel, projeção (escolha do ecrã), controlo, definições, modo online/offline |
 | `estado-culto.ts` | Culto aberto, comandos anterior/próximo, fila de alterações offline |
+| `participantes.ts` | Quem aparece em cada item (várias pessoas por função), com a mesma regra do site; testes em `tests/` (`npm test`) |
 | `offline-sync.ts` | Cópia offline da igreja escolhida |
 | `powerpoint.ts` | Pasta do dia e ficheiro `.pptx` |
 | `louvorja.ts` | Procurar e abrir/fechar músicas no LouvorJA (API v2) |

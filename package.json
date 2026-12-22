@@ -5,6 +5,7 @@
     "main": "dist/main.js",
     "scripts": {
         "build": "tsc && node scripts/copiar-ficheiros.js",
+        "test": "npm run build && node --test \"tests/*.test.js\"",
         "start": "npm run build && electron .",
         "dev": "concurrently -k \"npm run dev --prefix ../liturgia-iasd\" \"wait-on http://localhost:3000 && npm run build && electron . --dev\"",
         "pack": "npm run build && electron-forge package",
