@@ -128,6 +128,9 @@ function nomeMembro(id) {
 function renderStaff(eventId) {
     const roles = (offlineData.cargos || []).filter(c => c.evento_id === eventId);
     if (roles.length === 0) return;
+    // People of the same role together, roles in the order they first appear (as on the website)
+    const ordem = [...new Set(roles.map(c => c.funcao_id))];
+    roles.sort((a, b) => ordem.indexOf(a.funcao_id) - ordem.indexOf(b.funcao_id));
 
     const section = document.createElement('div');
     section.innerHTML = '<h2>Equipa de Apoio</h2><div class="staff-grid"></div><hr class="staff-divider">';
