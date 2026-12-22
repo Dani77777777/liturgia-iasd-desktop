@@ -98,7 +98,7 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px;
-      flex: 1;
+      flex: 1 0 auto; /* never shorter than its text: the window scrolls instead */
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -167,8 +167,8 @@
       line-height: 1.35;
       overflow: hidden;
       display: -webkit-box;
-      -webkit-line-clamp: 5;
-      line-clamp: 5;
+      -webkit-line-clamp: 8;
+      line-clamp: 8;
       -webkit-box-orient: vertical;
     }
 
@@ -250,6 +250,12 @@
       display: flex;
       gap: 8px;
       flex-shrink: 0;
+      /* Always at hand, even when the window is too short and scrolls */
+      position: sticky;
+      bottom: 0;
+      z-index: 1;
+      background: var(--bg);
+      box-shadow: 0 0 0 12px var(--bg);
       -webkit-app-region: no-drag;
     }
 
@@ -395,7 +401,7 @@
     .obs-estado { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .obs-estado.no-ar { color: var(--red); font-weight: 700; }
     .obs-estado.erro { color: var(--orange); white-space: normal; line-height: 1.35; }
-    .obs-pessoas { display: flex; flex-wrap: wrap; gap: 4px; max-height: 64px; overflow-y: auto; }
+    .obs-pessoas { display: flex; flex-wrap: wrap; gap: 4px; max-height: 120px; overflow-y: auto; }
     .obs-pessoas button {
       background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
       padding: 4px 8px; font-size: 12px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
