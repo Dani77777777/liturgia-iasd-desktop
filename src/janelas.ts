@@ -10,6 +10,8 @@ import { aoFecharProjecao } from './updater';
 
 const icone = () => nativeImage.createFromPath(path.join(__dirname, '..', 'build', 'icon.png'));
 const pagina = (nome: string) => path.join(__dirname, nome);
+/** Where the panel opens: the home page of the site. */
+const paginaInicial = () => `${urlSite()}/`;
 const ehPainelWeb = (url: string) => url.startsWith(`${urlSite()}/`) || url === urlSite() || url.startsWith(DEV_URL);
 
 // ---------------------------------------------------------------------------
@@ -71,7 +73,7 @@ export function criarJanelaPrincipal() {
   lembrarLimites(win, 'principal');
   ctx.mainWindow = win;
 
-  win.loadURL(`${urlSite()}/liturgia/agenda?view=hoje`).catch((e: unknown) => {
+  win.loadURL(paginaInicial()).catch((e: unknown) => {
     console.error('Falha ao carregar o painel:', e);
     mudarParaOffline();
   });
@@ -152,7 +154,7 @@ export function voltarParaOnline() {
   ctx.isOfflineMode = false;
   const ev = eventoAtual();
   if (viva(ctx.mainWindow)) {
-    ctx.mainWindow.loadURL(ev ? `${urlSite()}/liturgia/evento/${ev.id}` : `${urlSite()}/liturgia/agenda?view=hoje`);
+    ctx.mainWindow.loadURL(ev ? `${urlSite()}/liturgia/evento/${ev.id}` : paginaInicial());
   }
   if (viva(ctx.presentationWindow) && ev) abrirProjecaoDoCulto();
   garantirSync();
